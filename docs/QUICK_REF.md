@@ -9,7 +9,7 @@ in this `docs/` folder.
 ## Architecture (one line)
 
 ```
-domain → [recon | webscan | ssl_tls | headers | owasp | tech_fingerprint | nuclei | enumeration] (parallel, Celery)
+domain → selected scan mode → [mode-specific modules] (parallel, Celery)
        → any module failed/timed out? → pause at awaiting_user_decision (operator retry/continue/cancel, ARCHITECTURE.md §4.3b)
        → aggregator (dedup + OWASP-map + sort)
        → confidence verification (passive re-observation, §4.4b)
@@ -19,8 +19,16 @@ domain → [recon | webscan | ssl_tls | headers | owasp | tech_fingerprint | nuc
        → dashboard / PDF download
 ```
 
-8 scanning modules run **in parallel** via a Celery `group`, gated by a
-`chord` callback (`aggregate_and_analyse`) that fires once all 8 complete.
+The orchestrator selects modules according to the requested scan mode using `module_ids_for_mode()` in `backend/tasks/base_task.py`.
+
+- **Quick mode:** Runs `headers`, `ssl_tls`, and `tech_fingerprint` in parallel. The `tech_fingerprint` module runs WhatWeb only; WAFW00F is skipped.
+- **Full mode:** Runs all eight registered modules in parallel.
+
+The selected modules are dispatched through a Celery `group`, gated by a `chord` callback (`aggregate_and_analyse`) that fires after the selected group completes.
+
+A module excluded from the selected mode is not scheduled, so its absence is expected. A missing result from a module that belongs to the selected mode is different and may indicate incomplete execution or result tracking.
+
+For the canonical mode-to-module mapping and related tests, see `backend/tasks/base_task.py`, `backend/tasks/scan_orchestrator.py`, and `backend/tests/test_scan_modes.py`.
 
 ---
 

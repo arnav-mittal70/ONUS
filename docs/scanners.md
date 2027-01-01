@@ -4,6 +4,35 @@ Full reasoning behind the timing/flag decisions summarized in `ARCHITECTURE.md` 
 Not needed every session — read this when touching `recon.py` or `webscan.py`
 timing/flags specifically.
 
+## Scan modes and module coverage
+
+ONUS supports two scan modes: `quick` and `full`. The backend defines the canonical module registry and mode selection in `backend/tasks/base_task.py` (`SCAN_MODULES`, `QUICK_MODULE_IDS`, and `module_ids_for_mode()`). The orchestrator dispatches only the modules selected for the requested mode.
+
+| Module ID | Quick mode | Full mode |
+|---|---|---|
+| `headers` | Included | Included |
+| `ssl_tls` | Included | Included |
+| `tech_fingerprint` | Included (WhatWeb only) | Included (WhatWeb and WAFW00F) |
+| `recon` | Excluded | Included |
+| `webscan` | Excluded | Included |
+| `owasp` | Excluded | Included |
+| `nuclei` | Excluded | Included |
+| `enumeration` | Excluded | Included |
+
+Quick mode includes only `headers`, `ssl_tls`, and `tech_fingerprint`. Full mode includes all eight registered modules.
+
+### Excluded modules vs missing results
+
+A module excluded by the selected mode is not scheduled by the orchestrator. Its absence is expected and must not be treated as a failed or missing result.
+
+A missing result is different: the module belongs to the selected mode's expected module set, but its result is absent or incomplete. Do not describe this as mode-based exclusion; investigate execution, dispatch, or result tracking instead.
+
+### Source of truth and tests
+
+Use `backend/tasks/base_task.py` as the canonical source for the module registry and mode-to-module mapping. The orchestrator applies this mapping in `backend/tasks/scan_orchestrator.py`.
+
+The mode contract is covered by `backend/tests/test_scan_modes.py`, particularly `TestQuickProfile` and `TestTechFingerprintQuick`. Update this reference if the registry or mode tests change.
+
 ---
 
 ## nmap two-phase scan (`recon.py`)
